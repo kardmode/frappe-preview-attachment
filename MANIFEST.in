@@ -1,0 +1,18 @@
+include MANIFEST.in
+include requirements.txt
+include *.json
+include *.md
+include *.py
+include *.txt
+recursive-include preview_attachment *.css
+recursive-include preview_attachment *.csv
+recursive-include preview_attachment *.html
+recursive-include preview_attachment *.ico
+recursive-include preview_attachment *.js
+recursive-include preview_attachment *.json
+recursive-include preview_attachment *.md
+recursive-include preview_attachment *.png
+recursive-include preview_attachment *.py
+recursive-include preview_attachment *.svg
+recursive-include preview_attachment *.txt
+recursive-exclude preview_attachment *.pyc

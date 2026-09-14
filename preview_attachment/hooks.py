@@ -3,6 +3,7 @@ app_title = "Preview Attachment"
 app_publisher = "Hardik Zinzuvadiya"
 app_description = "Preview File Attachment"
 app_email = "hardikzinzuvadiya7@gmail.com"
+app_version = "0.0.1"
 app_license = "mit"
 required_apps = ['frappe']
 
