@@ -44,18 +44,18 @@ frappe.ui.form.Attachments = class Attachments extends frappe.ui.form.Attachment
             // Click events
             $btn_group.find('.preview-btn').on('click', (e) => {
                 e.preventDefault(); e.stopPropagation();
-                this.preview_attachment(file_url, file_name, false);
+                this.preview_attachment(file_url, file_name, false, attachment.name);
             });
 
             $btn_group.find('.peek-btn').on('click', (e) => {
                 e.preventDefault(); e.stopPropagation();
-                this.preview_attachment(file_url, file_name, true);
+                this.preview_attachment(file_url, file_name, true, attachment.name);
             });
         }
     }
 
     // Handle preview (Modal or Side Peek)
-    preview_attachment(file_url, file_name, is_peek = false) {
+    preview_attachment(file_url, file_name, is_peek = false, file_id = null) {
         let me = this;
 
         // Close any existing side peeks before opening a new one
@@ -64,14 +64,19 @@ frappe.ui.form.Attachments = class Attachments extends frappe.ui.form.Attachment
             $('body').removeClass('side-peek-open');
         }
 
-        // Get all attachments to enable navigation from the form standard source
-        const attachments = (this.frm && this.frm.attachments) ? this.frm.attachments.get_attachments() : (this.attachments || []);
-        let current_index = attachments.findIndex(a => a.file_url === file_url || a.file_name === file_name);
+        // The sidebar puts each attachment above the previous one, so reverse the list: 1 is the top row
+        const attachments = this.get_attachments().slice().reverse();
+        let current_index = attachments.findIndex(a => a.name === file_id);
+        if (current_index === -1) {
+            current_index = attachments.findIndex(a => a.file_url === file_url || a.file_name === file_name);
+        }
+        if (current_index === -1) {
+            attachments.unshift({ file_url, file_name });
+            current_index = 0;
+        }
 
         const dialog = new frappe.ui.Dialog({
-            title: `<div class="preview-title-container" style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-                        <span class="preview-title-text">${__("Preview")}: ${frappe.utils.escape_html(file_name)}</span>
-                    </div>`,
+            title: __("Preview"),
             size: 'large',
             fields: [{ fieldtype: 'HTML', fieldname: 'preview_area' }],
             primary_action_label: __("Close"),
@@ -84,49 +89,83 @@ frappe.ui.form.Attachments = class Attachments extends frappe.ui.form.Attachment
         });
 
         // Set up layout
+        dialog.$wrapper.addClass('preview-attachment-dialog');
         if (is_peek) dialog.$wrapper.addClass('side-peek-dialog');
         const preview_area = dialog.fields_dict.preview_area.$wrapper;
 
-        // Navigation Logic
-        const refresh_navigation = () => {
-            if (attachments.length <= 1) return;
+        // Controls sit beside the close button, outside the title, so they stay put when the title changes
+        const $controls = $(`
+            <div class="preview-controls">
+                <button type="button" class="nav-btn delete-file" title="${__("Delete Attachment")}">
+                    ${frappe.utils.icon("delete", "sm")}
+                </button>
+                <div class="preview-navigation">
+                    <button type="button" class="nav-btn prev-file" title="${__("Previous")} (←)"><i class="octicon octicon-chevron-left"></i></button>
+                    <span class="nav-count"></span>
+                    <button type="button" class="nav-btn next-file" title="${__("Next")} (→)"><i class="octicon octicon-chevron-right"></i></button>
+                </div>
+            </div>`).prependTo(dialog.header.find('.modal-actions'));
 
+        const render_current = () => {
             const att = attachments[current_index];
-            const name = att.file_name;
             const url = this.get_file_url(att);
+            const name = frappe.utils.escape_html(att.file_name || url);
             const ext = url.split('?')[0].split('.').pop().toLowerCase();
 
-            // Update Header
-            dialog.set_title(`<div class="preview-title-container" style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-                <span class="preview-title-text">Preview: ${frappe.utils.escape_html(name)}</span>
-                <div class="preview-navigation">
-                    <button class="nav-btn prev-file"><i class="octicon octicon-chevron-left"></i></button>
-                    <span class="nav-count">${current_index + 1} / ${attachments.length}</span>
-                    <button class="nav-btn next-file"><i class="octicon octicon-chevron-right"></i></button>
-                </div>
-            </div>`);
+            dialog.set_title(`<span class="preview-title-text" title="${name}">${__("Preview")}: ${name}</span>`);
+            $controls.find('.nav-count').text(`${current_index + 1} / ${attachments.length}`);
+            $controls.find('.preview-navigation').toggle(attachments.length > 1);
+            $controls.find('.delete-file').toggle(Boolean(att.name) && this.can_delete_from_preview());
 
-            // Re-render content
-            this.render_preview_content(preview_area, url, ext);
-
-            // Re-bind navigation events (since title HTML was replaced)
-            dialog.header.find('.prev-file').on('click', () => {
-                current_index = (current_index - 1 + attachments.length) % attachments.length;
-                refresh_navigation();
-            });
-            dialog.header.find('.next-file').on('click', () => {
-                current_index = (current_index + 1) % attachments.length;
-                refresh_navigation();
-            });
+            // A fresh container per file, so a slow text/CSV load can't overwrite the file shown after it
+            this.render_preview_content($('<div>').appendTo(preview_area.empty()), url, ext);
         };
 
-        // Initial render
-        if (attachments.length > 1) {
-            refresh_navigation();
-        } else {
-            const file_extension = file_url.split('?')[0].split('.').pop().toLowerCase();
-            this.render_preview_content(preview_area, file_url, file_extension);
-        }
+        const navigate = (step) => {
+            if (attachments.length <= 1) return;
+            current_index = (current_index + step + attachments.length) % attachments.length;
+            render_current();
+        };
+
+        $controls.on('mousedown', (e) => e.stopPropagation()); // don't start dragging the dialog
+        $controls.find('.prev-file').on('click', () => navigate(-1));
+        $controls.find('.next-file').on('click', () => navigate(1));
+        $controls.find('.delete-file').on('click', () => {
+            const att = attachments[current_index];
+            const name = frappe.utils.escape_html(att.file_name || att.file_url);
+            frappe.confirm(__("Are you sure you want to delete the attachment?") + `<br><b>${name}</b>`, () => {
+                const $delete = $controls.find('.delete-file').prop('disabled', true);
+                this.remove_attachment(att.name, () => {
+                    const index = attachments.indexOf(att);
+                    if (index === -1) return;
+                    const was_current = index === current_index;
+                    attachments.splice(index, 1);
+                    if (!attachments.length) {
+                        dialog.hide();
+                        return;
+                    }
+                    if (index < current_index) current_index--;
+                    current_index = Math.min(current_index, attachments.length - 1);
+                    if (was_current) {
+                        render_current();
+                    } else {
+                        $controls.find('.nav-count').text(`${current_index + 1} / ${attachments.length}`);
+                        $controls.find('.preview-navigation').toggle(attachments.length > 1);
+                    }
+                }).always(() => $delete.prop('disabled', false));
+            });
+        });
+
+        // Left / right arrow keys, unless another dialog is on top or the key is needed where the focus is
+        $(document).off('keydown.preview_attachment_nav').on('keydown.preview_attachment_nav', (e) => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+            if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || window.cur_dialog !== dialog) return;
+            if ($(e.target).closest('input, textarea, select, audio, video, [contenteditable="true"]').length) return;
+            e.preventDefault();
+            navigate(e.key === 'ArrowLeft' ? -1 : 1);
+        });
+
+        render_current();
 
         dialog.show();
 
@@ -145,6 +184,12 @@ frappe.ui.form.Attachments = class Attachments extends frappe.ui.form.Attachment
         }
 
         this.additional_actions(dialog);
+    }
+
+    // Same rule as the delete (x) in the sidebar; can_delete_attachment only exists from v15
+    can_delete_from_preview() {
+        if (this.can_delete_attachment) return this.can_delete_attachment();
+        return frappe.model.can_write(this.frm.doctype, this.frm.name);
     }
 
     render_preview_content(preview_area, file_url, file_extension) {
@@ -397,6 +442,6 @@ frappe.ui.form.Attachments = class Attachments extends frappe.ui.form.Attachment
             $(".modal-backdrop").remove();
         }
 
-        $(document).off('.preview_attachment_drag');
+        $(document).off('.preview_attachment_drag').off('.preview_attachment_nav');
     }
 }

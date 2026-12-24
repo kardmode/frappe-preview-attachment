@@ -116,12 +116,50 @@ body.modal-open.side-peek-open {
     }
 }
 
+/* Header: the title takes the space left over, the controls stay at the right */
+.preview-attachment-dialog .modal-header {
+    display: flex;
+    align-items: center;
+
+    .title-section {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .modal-title {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .modal-actions {
+        position: static;
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        margin-left: 15px;
+    }
+}
+
+.preview-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.nav-count {
+    min-width: 48px;
+    text-align: center;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Navigation UI */
 .preview-navigation {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-right: 15px;
     background: var(--bg-color);
     border: 1px solid var(--border-color);
     padding: 2px 8px;
@@ -138,6 +176,14 @@ body.modal-open.side-peek-open {
 
     &:hover {
         color: var(--primary) !important;
+    }
+
+    &:disabled {
+        opacity: 0.4;
+    }
+
+    &.delete-file:hover {
+        color: var(--red-500) !important;
     }
 }
 
