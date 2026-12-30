@@ -28,12 +28,12 @@ frappe.ui.form.Attachments = class Attachments extends frappe.ui.form.Attachment
                     <button class="btn btn-xs btn-secondary preview-btn"
                         data-file-url="${frappe.utils.escape_html(file_url)}"
                         title="Preview">
-                        <i class="octicon octicon-eye-unwatch"></i>
+                        ${frappe.utils.icon("eye", "sm")}
                     </button>
                     <button class="btn btn-xs btn-secondary peek-btn"
                         data-file-url="${frappe.utils.escape_html(file_url)}"
                         title="Side Peek">
-                        <i class="octicon octicon-browser"></i>
+                        ${frappe.utils.icon("panel-left", "sm")}
                     </button>
                 </div>`;
 
@@ -97,12 +97,12 @@ frappe.ui.form.Attachments = class Attachments extends frappe.ui.form.Attachment
         const $controls = $(`
             <div class="preview-controls">
                 <button type="button" class="nav-btn delete-file" title="${__("Delete Attachment")}">
-                    ${frappe.utils.icon("delete", "sm")}
+                    ${frappe.utils.icon("trash-2", "sm")}
                 </button>
                 <div class="preview-navigation">
-                    <button type="button" class="nav-btn prev-file" title="${__("Previous")} (←)"><i class="octicon octicon-chevron-left"></i></button>
+                    <button type="button" class="nav-btn prev-file" title="${__("Previous")} (←)">${frappe.utils.icon("chevron-left", "sm")}</button>
                     <span class="nav-count"></span>
-                    <button type="button" class="nav-btn next-file" title="${__("Next")} (→)"><i class="octicon octicon-chevron-right"></i></button>
+                    <button type="button" class="nav-btn next-file" title="${__("Next")} (→)">${frappe.utils.icon("chevron-right", "sm")}</button>
                 </div>
             </div>`).prependTo(dialog.header.find('.modal-actions'));
 
